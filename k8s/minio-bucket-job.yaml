@@ -1,0 +1,28 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-create-bucket
+  namespace: mlops-platform
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: mc
+          image: minio/mc:latest
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Waiting for MinIO to be ready..."
+              until mc alias set local http://minio-service:9000 $AWS_ACCESS_KEY_ID $AWS_SECRET_ACCESS_KEY; do
+                echo "MinIO not ready yet. Retrying in 3s..."
+                sleep 3
+              done
+              mc mb --ignore-existing local/mlflow-artifacts
+              echo "Bucket 'mlflow-artifacts' is ready."
+              mc ls local/
+          envFrom:
+            - secretRef:
+                name: minio-credentials
